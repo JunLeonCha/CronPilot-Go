@@ -1,0 +1,4 @@
+FROM golang:1.26-alpine
+RUN apk add --no-cache build-base
+WORKDIR /src
+CMD ["go", "test", "-race", "-count=1", "-cover", "./..."]

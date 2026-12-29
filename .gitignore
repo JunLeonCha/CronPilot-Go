@@ -1,0 +1,13 @@
+.env
+.tools/
+.cache/
+**/node_modules/
+**/dist/
+**/test-results/
+**/playwright-report/
+**/coverage/
+*.exe
+coverage.out
+*.tsbuildinfo
+cookies.txt
+.DS_Store

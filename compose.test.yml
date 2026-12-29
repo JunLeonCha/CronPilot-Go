@@ -1,0 +1,22 @@
+services:
+  test:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.test
+    image: cronpilot-test:local
+    working_dir: /src
+    volumes:
+      - ./backend:/src
+      - go-modules:/go/pkg/mod
+      - go-build:/root/.cache/go-build
+    environment:
+      TEST_DATABASE_URL: postgres://cronpilot:${POSTGRES_PASSWORD:-cronpilot-local-development}@db:5432/cronpilot?sslmode=disable
+    networks: [database, app]
+    depends_on:
+      db: {condition: service_healthy}
+    command: [go, test, -race, -count=1, -cover, ./...]
+    profiles: [test]
+
+volumes:
+  go-modules:
+  go-build:

@@ -1,0 +1,74 @@
+name: cronpilot
+
+x-backend: &backend
+  build: ./backend
+  image: cronpilot-backend:local
+  environment: &backend-env
+    DATABASE_URL: postgres://cronpilot:${POSTGRES_PASSWORD:-cronpilot-local-development}@db:5432/cronpilot?sslmode=disable
+    APP_ORIGIN: ${APP_ORIGIN:-http://localhost:5173}
+    DEMO_MODE: ${DEMO_MODE:-true}
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  networks: [database, app]
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cronpilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cronpilot-local-development}
+      POSTGRES_DB: cronpilot
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U cronpilot -d cronpilot"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend
+    command: [migrate]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: "no"
+
+  api:
+    <<: *backend
+    command: [api]
+    ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, cronpilot, healthcheck]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+  scheduler:
+    <<: *backend
+    command: [scheduler]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  worker:
+    <<: *backend
+    command: [worker]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:8080"]
+    depends_on:
+      api: {condition: service_healthy}
+    networks: [app]
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+
+networks:
+  database: {internal: true}
+  app:
